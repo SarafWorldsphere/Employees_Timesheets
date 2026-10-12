@@ -24,7 +24,8 @@ export default function ReportsPage() {
   // ==========================================
   // UNFILLED DATE REPORT
   // ==========================================
-  const [employeeId, setEmployeeId] = useState("all");
+const [selectedEmployees, setSelectedEmployees] = useState([]);
+const [employeeDropdownOpen, setEmployeeDropdownOpen] = useState(false);
 
   // ==========================================
   // TASK REPORT
@@ -153,6 +154,27 @@ export default function ReportsPage() {
     );
   }
 
+
+  // ==========================================
+// UNFILLED EMPLOYEE DROPDOWN
+// ==========================================
+function toggleEmployee(employeeId) {
+  const id = String(employeeId);
+
+  setSelectedEmployees((prev) =>
+    prev.includes(id)
+      ? prev.filter((item) => item !== id)
+      : [...prev, id]
+  );
+
+  setGenerated(false);
+}
+
+function selectAllEmployees() {
+  setSelectedEmployees([]);
+  setEmployeeDropdownOpen(false);
+  setGenerated(false);
+}
   // ==========================================
   // TASK DROPDOWN
   // ==========================================
@@ -208,21 +230,18 @@ export default function ReportsPage() {
       return [];
     }
 
-    let selectedEmployees = employees;
-
-    if (employeeId !== "all") {
-      selectedEmployees =
-        employees.filter(
-          (employee) =>
-            String(
-              getEmployeeId(employee)
-            ) === String(employeeId)
-        );
-    }
+   const employeesToReport =
+  selectedEmployees.length === 0
+    ? employees
+    : employees.filter((employee) =>
+        selectedEmployees.includes(
+          String(getEmployeeId(employee))
+        )
+      );
 
     const result = [];
 
-    selectedEmployees.forEach((employee) => {
+    employeesToReport.forEach((employee) => {
       const id = getEmployeeId(employee);
 
       const enteredDates = new Set();
@@ -298,7 +317,7 @@ export default function ReportsPage() {
     generated,
     fromDate,
     toDate,
-    employeeId,
+    selectedEmployees,
     employees,
     timesheets,
   ]);
@@ -682,7 +701,14 @@ export default function ReportsPage() {
     setFromDate("");
     setToDate("");
 
-    setEmployeeId("all");
+   
+
+setSelectedEmployees([]);
+setEmployeeDropdownOpen(false);
+
+
+
+
 
     setTaskEmployeeId("active");
 
@@ -787,60 +813,124 @@ export default function ReportsPage() {
               }}
             >
 
-              {/* Employee */}
-              <div>
-                <label
-                  style={{
-                    display: "block",
-                    fontWeight: "600",
-                    marginBottom: "8px",
-                  }}
-                >
-                  Employee
-                </label>
+         
+{/* Employee */}
+<div>
+  <label
+    style={{
+      display: "block",
+      fontWeight: "600",
+      marginBottom: "8px",
+    }}
+  >
+    Employee
+  </label>
 
-                <select
-                  value={employeeId}
-                  onChange={(e) =>
-                    setEmployeeId(
-                      e.target.value
-                    )
-                  }
-                  style={{
-                    width: "100%",
-                    padding: "11px",
-                    border:
-                      "1px solid #cbd5e1",
-                    borderRadius: "8px",
-                    background: "#fff",
-                    boxSizing: "border-box",
-                  }}
-                >
-                  <option value="all">
-                    All Employees
-                  </option>
+  <div style={{ position: "relative" }}>
+    <button
+      type="button"
+      onClick={() =>
+        setEmployeeDropdownOpen((prev) => !prev)
+      }
+      style={{
+        width: "100%",
+        padding: "11px",
+        border: "1px solid #cbd5e1",
+        borderRadius: "8px",
+        background: "#fff",
+        textAlign: "left",
+        cursor: "pointer",
+        boxSizing: "border-box",
+      }}
+    >
+      {selectedEmployees.length === 0
+        ? "All Employees"
+        : `${selectedEmployees.length} Employees Selected`}
+      {"  "}▼
+    </button>
 
-                  {employees.map(
-                    (employee) => {
-                      const id =
-                        getEmployeeId(
-                          employee
-                        );
+    {employeeDropdownOpen && (
+  <div
+    className="employee-dropdown-list"
+    style={{
+      position: "absolute",
+      top: "calc(100% + 4px)",
+      left: 0,
+      right: 0,
+          background: "#fff",
+          border: "1px solid #cbd5e1",
+          borderRadius: "8px",
+          boxShadow: "0 6px 15px rgba(0,0,0,0.12)",
+          maxHeight: "260px",
+          overflowY: "auto",
+          zIndex: 1000,
+        }}
+      >
+        <button
+          type="button"
+          onClick={selectAllEmployees}
+          style={{
+            width: "100%",
+            padding: "10px",
+            border: "none",
+            borderBottom: "1px solid #e2e8f0",
+            background:
+              selectedEmployees.length === 0
+                ? "#eff6ff"
+                : "#fff",
+            textAlign: "left",
+            cursor: "pointer",
+            fontWeight: "600",
+          }}
+        >
+          {selectedEmployees.length === 0 ? "✓ " : ""}
+          All Employees
+        </button>
 
-                      return (
-                        <option
-                          key={id}
-                          value={id}
-                        >
-                          {getEmployeeName(
-                            employee
-                          )}
-                        </option>
-                      );
-                    }
-                  )}
-                </select>
-              </div>
+        {employees.map((employee) => {
+          const id = String(getEmployeeId(employee));
+
+          return (
+            <label
+              key={id}
+              className="employee-dropdown-option"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+                padding: "10px",
+                cursor: "pointer",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={selectedEmployees.includes(id)}
+                onChange={() => toggleEmployee(id)}
+              />
+
+              <span>{getEmployeeName(employee)}</span>
+            </label>
+          );
+        })}
+      </div>
+    )}
+  </div>
+</div>
+
+<DateInput
+  label="From Date"
+  value={fromDate}
+  onChange={setFromDate}
+/>
+
+<DateInput
+  label="To Date"
+  value={toDate}
+  onChange={setToDate}
+/>
+
+
+
 
               <DateInput
                 label="From Date"
@@ -1351,11 +1441,13 @@ export default function ReportsPage() {
               0 ? (
                 <EmptyMessage text="No unfilled dates found for the selected criteria." />
               ) : (
+               
                 <ReportTable
-                  headers={[
-                    "Employee",
-                    "Unfilled Date",
-                  ]}
+  tableType="unfilled"
+  headers={[
+    "Employee",
+    "Unfilled Date",
+  ]}
                   rows={unfilledReport.map(
                     (row) => [
                       row.employeeName,
@@ -1572,10 +1664,21 @@ function EmptyMessage({ text }) {
 function ReportTable({
   headers,
   rows,
+  tableType = "task",
 }) {
+  const wrapperClass =
+    tableType === "unfilled"
+      ? "unfilled-report-table-wrapper"
+      : "report-table-wrapper";
+
+  const tableClass =
+    tableType === "unfilled"
+      ? "unfilled-report-table"
+      : "report-table";
+
   return (
-    <div className="report-table-wrapper">
-      <table className="report-table">
+    <div className={wrapperClass}>
+      <table className={tableClass}>
         <thead>
           <tr>
             {headers.map((header) => (

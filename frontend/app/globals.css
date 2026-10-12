@@ -3556,3 +3556,50 @@ word-break: break-word !important;
     width: 40% !important;
   }
 }
+/* Employee dropdown - mobile only */
+@media (max-width: 600px) {
+.employee-dropdown-list {
+width: 100%;
+max-width: 100%;
+box-sizing: border-box;
+overflow-x: hidden;
+overflow-y: auto;
+max-height: 260px;
+}
+
+.employee-dropdown-list > button {
+display: block;
+width: 100%;
+box-sizing: border-box;
+text-align: left;
+}
+
+.employee-dropdown-option {
+display: flex !important;
+align-items: flex-start !important;
+justify-content: flex-start !important;
+gap: 6px !important;
+width: 100%;
+min-width: 0;
+box-sizing: border-box;
+padding: 10px !important;
+white-space: normal !important;
+}
+
+.employee-dropdown-option input[type="checkbox"] {
+flex: 0 0 16px;
+width: 16px;
+height: 16px;
+margin: 2px 0 0;
+}
+
+.employee-dropdown-option span {
+display: block;
+flex: 1 1 auto;
+min-width: 0;
+white-space: normal;
+overflow-wrap: anywhere;
+word-break: normal;
+line-height: 1.4;
+}
+}
