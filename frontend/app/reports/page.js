@@ -923,20 +923,11 @@ setEmployeeDropdownOpen(false);
   onChange={setFromDate}
 />
 
-<DateInput
-  label="To Date"
-  value={toDate}
-  onChange={setToDate}
-/>
 
 
 
 
-              <DateInput
-                label="From Date"
-                value={fromDate}
-                onChange={setFromDate}
-              />
+             
 
               <DateInput
                 label="To Date"
