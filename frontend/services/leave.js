@@ -1,3 +1,4 @@
+
 import { apiRequest } from "./api";
 
 // ==========================================
@@ -39,7 +40,16 @@ export async function updateLeave(leaveId, data) {
 }
 
 // ==========================================
-// Delete Leave
+// Cancel Leave (Admin Only - Soft Cancel)
+// ==========================================
+export async function cancelLeave(leaveId) {
+  return apiRequest(`/leaves/${leaveId}/cancel`, {
+    method: "POST",
+  });
+}
+
+// ==========================================
+// Permanently Delete Leave (Admin Only)
 // ==========================================
 export async function deleteLeave(leaveId) {
   return apiRequest(`/leaves/${leaveId}`, {

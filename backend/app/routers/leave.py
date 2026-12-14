@@ -1,3 +1,4 @@
+
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -9,6 +10,7 @@ from app.models.leave import Leave
 from app.schemas.leave import LeaveCreate, LeaveUpdate
 from app.utils.dependencies import get_current_user
 from app.models.employee import Employee
+
 
 router = APIRouter(
     prefix="/leaves",
@@ -58,6 +60,7 @@ def get_leaves(
                     ),
                     "HalfDaySession": leave.HalfDaySession,
                     "Reason": leave.Reason,
+                    "Status": leave.Status,
                 }
             )
 
@@ -83,6 +86,7 @@ def get_employee_leaves(
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
+
     if current_user["role"] != "Admin":
         raise HTTPException(
             status_code=403,
@@ -91,7 +95,9 @@ def get_employee_leaves(
 
     return (
         db.query(Leave)
-        .filter(Leave.EmployeeID == UUID(employee_id))
+        .filter(
+            Leave.EmployeeID == UUID(employee_id)
+        )
         .order_by(Leave.FromDate.desc())
         .all()
     )
@@ -107,6 +113,7 @@ def create_leave(
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
+
     try:
 
         # Employee can create only their own leave
@@ -119,28 +126,19 @@ def create_leave(
                 detail="Not authorized to create leave for another employee",
             )
 
-        # ==========================================
         # Validate Dates
-        # ==========================================
-
         if leave.ToDate < leave.FromDate:
             raise HTTPException(
                 status_code=400,
                 detail="To Date cannot be before From Date",
             )
 
-        # ==========================================
         # Calculate Leave Days
-        # ==========================================
-
         total_days = (
             leave.ToDate - leave.FromDate
         ).days + 1
 
-        # ==========================================
         # Half Day Validation
-        # ==========================================
-
         if leave.LeaveDuration == "Half Day":
 
             if total_days != 1:
@@ -164,8 +162,6 @@ def create_leave(
             total_days = 0.5
 
         else:
-
-            # Full Day
             leave.HalfDaySession = None
 
         new_leave = Leave(
@@ -177,6 +173,7 @@ def create_leave(
             TotalDays=float(total_days),
             HalfDaySession=leave.HalfDaySession,
             Reason=leave.Reason,
+            Status="Applied",
         )
 
         db.add(new_leave)
@@ -186,6 +183,7 @@ def create_leave(
         return {
             "message": "Leave created successfully",
             "LeaveID": str(new_leave.LeaveID),
+            "Status": new_leave.Status,
         }
 
     except SQLAlchemyError as e:
@@ -194,12 +192,12 @@ def create_leave(
 
         raise HTTPException(
             status_code=500,
-            detail=str(e),
+            detail="Database error while creating leave",
         )
 
 
 # ==========================================
-# Update Leave
+# Update Leave (Admin Only)
 # ==========================================
 @router.put("/{leave_id}")
 def update_leave(
@@ -208,6 +206,12 @@ def update_leave(
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
+
+    if current_user["role"] != "Admin":
+        raise HTTPException(
+            status_code=403,
+            detail="Employees cannot edit applied leaves",
+        )
 
     leave = (
         db.query(Leave)
@@ -223,24 +227,17 @@ def update_leave(
             detail="Leave not found",
         )
 
-    # Employee can edit only own leave
-    if (
-        current_user["role"] != "Admin"
-        and leave.EmployeeID != UUID(current_user["employee_id"])
-    ):
+    if leave.Status == "Cancelled":
         raise HTTPException(
-            status_code=403,
-            detail="Not authorized to edit this leave",
+            status_code=400,
+            detail="Cancelled leave cannot be edited",
         )
 
     update_data = data.model_dump(
         exclude_unset=True
     )
 
-    # ==========================================
     # Update Normal Fields
-    # ==========================================
-
     for key in [
         "LeaveType",
         "FromDate",
@@ -254,10 +251,7 @@ def update_leave(
                 update_data[key],
             )
 
-    # ==========================================
     # Determine Leave Duration
-    # ==========================================
-
     leave_duration = update_data.get(
         "LeaveDuration"
     )
@@ -297,7 +291,6 @@ def update_leave(
 
     else:
 
-        # Full Day
         if leave.FromDate and leave.ToDate:
 
             if leave.ToDate < leave.FromDate:
@@ -317,24 +310,28 @@ def update_leave(
 
     return {
         "message": "Leave updated successfully",
+        "Status": leave.Status,
     }
 
 
 # ==========================================
-# Delete Leave
+# Cancel Leave (Admin Only - Soft Cancel)
 # ==========================================
-@router.delete("/{leave_id}")
-def delete_leave(
+@router.post("/{leave_id}/cancel")
+def cancel_leave(
     leave_id: str,
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
+    if current_user["role"] != "Admin":
+        raise HTTPException(
+            status_code=403,
+            detail="Only Admin can cancel leave",
+        )
 
     leave = (
         db.query(Leave)
-        .filter(
-            Leave.LeaveID == UUID(leave_id)
-        )
+        .filter(Leave.LeaveID == UUID(leave_id))
         .first()
     )
 
@@ -344,19 +341,54 @@ def delete_leave(
             detail="Leave not found",
         )
 
-    # Employee can delete only own leave
-    if (
-        current_user["role"] != "Admin"
-        and leave.EmployeeID != UUID(current_user["employee_id"])
-    ):
+    if leave.Status == "Cancelled":
+        raise HTTPException(
+            status_code=400,
+            detail="Leave is already cancelled",
+        )
+
+    leave.Status = "Cancelled"
+
+    db.commit()
+    db.refresh(leave)
+
+    return {
+        "message": "Leave cancelled successfully",
+        "LeaveID": str(leave.LeaveID),
+        "Status": leave.Status,
+    }
+
+
+# ==========================================
+# Permanently Delete Leave (Admin Only)
+# ==========================================
+@router.delete("/{leave_id}")
+def delete_leave(
+    leave_id: str,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    if current_user["role"] != "Admin":
         raise HTTPException(
             status_code=403,
-            detail="Not authorized to delete this leave",
+            detail="Only Admin can permanently delete leave",
+        )
+
+    leave = (
+        db.query(Leave)
+        .filter(Leave.LeaveID == UUID(leave_id))
+        .first()
+    )
+
+    if not leave:
+        raise HTTPException(
+            status_code=404,
+            detail="Leave not found",
         )
 
     db.delete(leave)
     db.commit()
 
     return {
-        "message": "Leave deleted successfully",
+        "message": "Leave permanently deleted successfully"
     }

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Float, Date, TIMESTAMP
+﻿from sqlalchemy import Column, String, Float, Date, TIMESTAMP
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.sql import func
 
@@ -69,4 +69,11 @@ class Leave(Base):
         TIMESTAMP,
         server_default=func.now(),
         onupdate=func.now()
+    )
+      # Leave Status
+    Status = Column(
+        "status",
+        String(20),
+        nullable=False,
+        server_default="Applied"
     )
